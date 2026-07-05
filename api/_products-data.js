@@ -309,6 +309,34 @@ const products = [
     ]
   },
   {
+    id: 'yeti-trucker',
+    title: 'Trucker hat',
+    description: 'Foam front, mesh back, blue poo pride. Snap it on for spring skins and parking-lot beers.',
+    images: [{ src: `${SITE}/artwork/trucker-logo.png` }],
+    artworkUrl: `${SITE}/artwork/trucker-logo.png`,
+    artworkFileType: 'front_dtf_hat',
+    sizeChart: {
+      note: 'One Size Fits Most. Adjustable plastic snapback closure.'
+    },
+    // Color value IDs: Navy/White/Navy=1, Light Pink/White/Light Pink=2
+    // No static mockups — API fetches Printful live per-variant previews.
+    options: [
+      {
+        id: 1,
+        name: 'Color',
+        type: 'color',
+        values: [
+          { id: 1, title: 'Navy / White / Navy' },
+          { id: 2, title: 'Light Pink / White / Light Pink' },
+        ]
+      }
+    ],
+    variants: [
+      { id: 23243, price: 2499, is_enabled: true, title: 'Navy / White / Navy',               options: [1] },
+      { id: 16750, price: 2499, is_enabled: true, title: 'Light Pink / White / Light Pink',    options: [2] },
+    ]
+  },
+  {
     // NET-NEW self-fulfilled Dad hat. Does NOT use Printful.
     // fulfillment:'manual' → the webhook emails Mike + logs to the "Dad Hat Fulfillment"
     // tab in the accounting sheet instead of sending the order to Printful.
