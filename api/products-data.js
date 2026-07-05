@@ -304,6 +304,26 @@ const products = [
     variants: [
       { id: 24540, price: 2499, is_enabled: true, title: 'Navy / One Size', options: [] }
     ]
+  },
+  {
+    // NET-NEW self-fulfilled Dad hat. Does NOT use Printful.
+    // fulfillment:'manual' → the webhook emails Mike + logs to the "Dad Hat Fulfillment"
+    // tab in the accounting sheet instead of sending the order to Printful.
+    // The variant id is an arbitrary internal number (NOT a Printful catalog id).
+    // TODO(Mike): confirm title/price, then remove `soldOut` to go live.
+    id: 'yeti-hat-direct',
+    fulfillment: 'manual',
+    soldOut: true,
+    title: 'Dad hat',
+    description: 'Do you want to be the only dad not flaunting his superior taste in scatalogical ski wax after Father\'s Day? We didn\'t think so.',
+    images: [{ src: `${SITE}/artwork/hat-premium-dad.png` }],
+    sizeChart: {
+      note: 'One Size Fits Most. Adjustable metal snap closure fits head circumferences ~21¾"–25¼".'
+    },
+    options: [],
+    variants: [
+      { id: 900001, price: 2499, is_enabled: true, title: 'Navy / One Size', options: [] }
+    ]
   }
 ];
 

@@ -68,6 +68,7 @@ module.exports = async function handler(req, res) {
   // For products with static mockups baked into color options, use those directly.
   // For others, fetch from Printful sync API.
   const needsPrintful = visible.filter(p => {
+    if (p.fulfillment === 'manual') return false; // self-fulfilled — never call Printful
     const colorOpt = (p.options || []).find(o => o.type === 'color');
     return !colorOpt?.values?.some(v => v.mockup?.front);
   });

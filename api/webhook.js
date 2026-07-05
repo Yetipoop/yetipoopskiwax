@@ -7,6 +7,7 @@ const Stripe = require('stripe');
 const nodemailer = require('nodemailer');
 const products = require('./products-data');
 const { getDb } = require('./_db');
+const { handleManualFulfillment } = require('./_dad-hat-fulfillment');
 
 function getProductInfo(productId, variantId) {
   const product = products.find(p => p.id === productId);
@@ -16,6 +17,12 @@ function getProductInfo(productId, variantId) {
     title: product.title,
     variantTitle: variant?.title || ''
   };
+}
+
+// Products flagged fulfillment:'manual' are self-fulfilled — they never touch Printful.
+function isManualProduct(productId) {
+  const product = products.find(p => p.id === productId);
+  return product?.fulfillment === 'manual';
 }
 
 async function sendOrderConfirmationEmail({ to, name, cartItems, amountTotal, gmailUser, gmailPass, sessionId }) {
@@ -207,82 +214,122 @@ module.exports = async function handler(req, res) {
 
     const addr = shipping.address;
 
-    const printfulOrder = {
-      external_id: session.id.replace(/[^a-zA-Z0-9]/g, '').slice(0, 32),
-      recipient: {
-        name: shipping.name || customer?.name || 'Customer',
-        email: customer?.email || '',
-        phone: customer?.phone || shipping?.phone || '',
-        address1: addr.line1 || '',
-        address2: addr.line2 || '',
-        city: addr.city || '',
-        state_code: addr.state || '',
-        country_code: addr.country || 'US',
-        zip: addr.postal_code || ''
-      },
-      items: cartItems.map((item, i) => {
-        const variantId = Number(item.variantId);
-        const artwork = getArtworkForVariant(variantId);
+    // Split the cart by fulfillment method. Manual-fulfillment products (e.g. the
+    // self-fulfilled Dad hat) never touch Printful — they email Mike + log to the
+    // "Dad Hat Fulfillment" sheet instead. Everything else goes to Printful as before.
+    const manualItems = cartItems.filter(i => isManualProduct(i.productId));
+    const printfulItems = cartItems.filter(i => !isManualProduct(i.productId));
 
-        if (!artwork) {
-          console.warn(`[WEBHOOK] No artwork found for variantId ${variantId} — order item ${i} will be missing file`);
+    let printfulOrderId = null;
+    let printfulError = null;
+
+    // ── Printful branch (only when there are Printful-fulfilled items) ──────────
+    if (printfulItems.length) {
+      const printfulOrder = {
+        external_id: session.id.replace(/[^a-zA-Z0-9]/g, '').slice(0, 32),
+        recipient: {
+          name: shipping.name || customer?.name || 'Customer',
+          email: customer?.email || '',
+          phone: customer?.phone || shipping?.phone || '',
+          address1: addr.line1 || '',
+          address2: addr.line2 || '',
+          city: addr.city || '',
+          state_code: addr.state || '',
+          country_code: addr.country || 'US',
+          zip: addr.postal_code || ''
+        },
+        items: printfulItems.map((item, i) => {
+          const variantId = Number(item.variantId);
+          const artwork = getArtworkForVariant(variantId);
+
+          if (!artwork) {
+            console.warn(`[WEBHOOK] No artwork found for variantId ${variantId} — order item ${i} will be missing file`);
+          }
+
+          return {
+            variant_id: variantId,
+            quantity: item.quantity || 1,
+            files: artwork ? artwork.files : [],
+            ...(artwork?.options?.length ? { options: artwork.options } : {})
+          };
+        })
+      };
+
+      console.log('[WEBHOOK] Sending order to Printful:', JSON.stringify(printfulOrder, null, 2));
+
+      const response = await fetch('https://api.printful.com/orders?confirm=true', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${printfulToken}`,
+          'X-PF-Store-Id': printfulStoreId,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(printfulOrder)
+      });
+
+      const result = await response.json();
+      console.log('[WEBHOOK] Printful response:', { status: response.status, body: JSON.stringify(result) });
+
+      if (!response.ok) {
+        console.error('[WEBHOOK] Printful error:', response.status, result);
+        printfulError = result;
+
+        // Alert via email — order needs manual confirmation in Printful
+        if (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD) {
+          const transporter = require('nodemailer').createTransport({
+            service: 'gmail',
+            auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD }
+          });
+          transporter.sendMail({
+            from: `"Yeti Poop Ski Wax" <${process.env.GMAIL_USER}>`,
+            to: 'yetipoopskiwax@gmail.com',
+            subject: '⚠️ Printful order needs manual confirmation',
+            text: [
+              `A Printful order failed to auto-confirm for Stripe session ${session.id}.`,
+              ``,
+              `Printful error: ${result?.error?.message || result?.result || JSON.stringify(result)}`,
+              `Error code: ${result?.error?.code ?? 'unknown'}`,
+              ``,
+              `Customer: ${customer?.email || 'unknown'}`,
+              ``,
+              `Go to Printful dashboard to confirm manually:`,
+              `https://www.printful.com/dashboard/orders`
+            ].join('\n')
+          }).catch(err => console.error('[WEBHOOK] Alert email failed:', err.message));
         }
-
-        return {
-          variant_id: variantId,
-          quantity: item.quantity || 1,
-          files: artwork ? artwork.files : [],
-          ...(artwork?.options?.length ? { options: artwork.options } : {})
-        };
-      })
-    };
-
-    console.log('[WEBHOOK] Sending order to Printful:', JSON.stringify(printfulOrder, null, 2));
-
-    const response = await fetch('https://api.printful.com/orders?confirm=true', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${printfulToken}`,
-        'X-PF-Store-Id': printfulStoreId,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify(printfulOrder)
-    });
-
-    const result = await response.json();
-    console.log('[WEBHOOK] Printful response:', { status: response.status, body: JSON.stringify(result) });
-
-    if (!response.ok) {
-      console.error('[WEBHOOK] Printful error:', response.status, result);
-
-      // Alert via email — order needs manual confirmation in Printful
-      if (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD) {
-        const transporter = require('nodemailer').createTransport({
-          service: 'gmail',
-          auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD }
-        });
-        transporter.sendMail({
-          from: `"Yeti Poop Ski Wax" <${process.env.GMAIL_USER}>`,
-          to: 'yetipoopskiwax@gmail.com',
-          subject: '⚠️ Printful order needs manual confirmation',
-          text: [
-            `A Printful order failed to auto-confirm for Stripe session ${session.id}.`,
-            ``,
-            `Printful error: ${result?.error?.message || result?.result || JSON.stringify(result)}`,
-            `Error code: ${result?.error?.code ?? 'unknown'}`,
-            ``,
-            `Customer: ${customer?.email || 'unknown'}`,
-            ``,
-            `Go to Printful dashboard to confirm manually:`,
-            `https://www.printful.com/dashboard/orders`
-          ].join('\n')
-        }).catch(err => console.error('[WEBHOOK] Alert email failed:', err.message));
+      } else {
+        printfulOrderId = result.result?.id;
+        console.log(`[WEBHOOK] Order created in Printful: ${printfulOrderId} for session ${session.id}`);
       }
-
-      return res.status(200).json({ received: true, printfulError: result });
     }
 
-    console.log(`[WEBHOOK] Order created in Printful: ${result.result?.id} for session ${session.id}`);
+    // ── Manual (self-fulfilled) branch ─────────────────────────────────────────
+    if (manualItems.length) {
+      try {
+        await handleManualFulfillment({ session, shipping, customer, items: manualItems, getProductInfo });
+        console.log(`[WEBHOOK] Manual fulfillment logged + emailed for session ${session.id} (${manualItems.length} item(s))`);
+      } catch (err) {
+        console.error('[WEBHOOK] Manual fulfillment error:', err.message);
+        // Never lose an order silently — alert so it can be handled by hand.
+        if (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD) {
+          require('nodemailer').createTransport({
+            service: 'gmail',
+            auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD }
+          }).sendMail({
+            from: `"Yeti Poop Ski Wax" <${process.env.GMAIL_USER}>`,
+            to: 'yetipoopskiwax@gmail.com',
+            subject: '⚠️ Dad hat order needs manual logging',
+            text: [
+              `Self-fulfillment failed for Stripe session ${session.id}.`,
+              `Error: ${err.message}`,
+              ``,
+              `Customer: ${customer?.email || 'unknown'}`,
+              `Check Stripe and log/ship the order by hand.`
+            ].join('\n')
+          }).catch(e => console.error('[WEBHOOK] Manual alert email failed:', e.message));
+        }
+      }
+    }
 
     // Record discount usage + affiliate commission (non-blocking)
     recordDiscountUsage(session);
@@ -305,7 +352,12 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    return res.status(200).json({ received: true, orderId: result.result?.id, status: result.result?.status });
+    return res.status(200).json({
+      received: true,
+      printfulOrderId,
+      manualItems: manualItems.length,
+      ...(printfulError ? { printfulError } : {})
+    });
 
   } catch (e) {
     console.error('[WEBHOOK] Processing error:', e.message, e.stack);
