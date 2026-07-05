@@ -69,7 +69,9 @@ module.exports = async function handler(req, res) {
   let images = product.images;
   let variantImages = {};
 
-  if (hasStaticMockups) {
+  if (product.fulfillment === 'manual') {
+    // Self-fulfilled product — never call Printful; use static images as-is.
+  } else if (hasStaticMockups) {
     const firstColor = colorOption.values[0];
     images = [{ src: firstColor.mockup.front, view: 'front' }];
     if (firstColor.mockup.back) images.push({ src: firstColor.mockup.back, view: 'back' });
