@@ -3,7 +3,7 @@
 // Attempts to enrich product images with Printful sync product thumbnails.
 // Falls back to static artwork from products-data.js if Printful API is unavailable.
 
-const products = require('./products-data');
+const products = require('./_products-data');
 
 // Build a map from Printful catalog variant_id -> thumbnail_url using sync products list
 async function fetchPrintfulThumbnails() {

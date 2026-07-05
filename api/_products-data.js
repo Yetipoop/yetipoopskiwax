@@ -2,6 +2,9 @@
 // Printful variant IDs are used directly as variant `id` values.
 // The webhook reads artworkUrl and artworkFileType from here.
 //
+// NOTE: underscore-prefixed so Vercel treats this as a shared helper module,
+// NOT a serverless function (keeps us under the Hobby-plan 12-function cap).
+//
 // To add/remove a product variant: set is_enabled true/false
 // To change prices: update `price` (in cents)
 // To add a new product: add a new object following the same shape
