@@ -312,15 +312,15 @@ const products = [
     // The variant id is an arbitrary internal number (NOT a Printful catalog id).
     id: 'yeti-hat-direct',
     fulfillment: 'manual',
-    title: 'Premium Dad Hat',
-    description: 'Do you want to be the only dad not flaunting his superior taste in scatalogical ski wax after Father\'s Day? We didn\'t think so.',
+    title: 'Premium Embroidered Dad Hat',
+    description: 'Do you want to be the only dad not flaunting his superior taste in scatalogical ski wax after Father\'s Day? We didn\'t think so.<br><br>Premium blue poo dad hat, featuring detailed embroidery by Hatkraftr, a local Bay Area business.<br><br>Premium hats are made to order on location so please allow up to two weeks for delivery.',
     images: [{ src: `${SITE}/artwork/hat-premium-dad.png` }],
     sizeChart: {
       note: 'One Size Fits Most. Adjustable metal snap closure fits head circumferences ~21¾"–25¼".'
     },
     options: [],
     variants: [
-      { id: 900001, price: 2499, is_enabled: true, title: 'Navy / One Size', options: [] }
+      { id: 900001, price: 3999, is_enabled: true, title: 'One Size', options: [] }
     ]
   }
 ];
