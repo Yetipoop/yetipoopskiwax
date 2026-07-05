@@ -2,7 +2,7 @@
 // Returns a single product by our internal ID.
 // Enriches images with Printful mockup thumbnail, falls back to static artwork.
 
-const products = require('../products-data');
+const products = require('../_products-data');
 
 // Returns { [catalogVariantId]: previewUrl } for all matched variants.
 // Also returns firstThumb (the first preview found) for the main images array.

@@ -4,7 +4,7 @@
 // runs: emails yetipoopskiwax@gmail.com + appends a row to the "Dad Hat Fulfillment" tab.
 // Does NOT touch Stripe or Printful. Uses the Google/Gmail env vars already in Vercel.
 
-const products = require('./products-data');
+const products = require('./_products-data');
 const { handleManualFulfillment } = require('./_dad-hat-fulfillment');
 
 const TEST_KEY = 'yetipoop-test-7fq3';

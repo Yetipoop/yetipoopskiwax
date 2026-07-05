@@ -5,7 +5,7 @@
 
 const Stripe = require('stripe');
 const nodemailer = require('nodemailer');
-const products = require('./products-data');
+const products = require('./_products-data');
 const { getDb } = require('./_db');
 const { handleManualFulfillment } = require('./_dad-hat-fulfillment');
 
