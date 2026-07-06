@@ -319,21 +319,23 @@ const products = [
       note: 'One Size Fits Most. Adjustable plastic snapback closure.'
     },
     // Color value IDs: Navy/White/Navy=1, Light Pink/White/Light Pink=2
-    // No static mockups — API fetches Printful live per-variant previews.
+    // Static per-color mockups (generate_trucker_mockups.py) — API skips Printful live calls.
     options: [
       {
         id: 1,
         name: 'Color',
         type: 'color',
         values: [
-          { id: 1, title: 'Navy / White / Navy' },
-          { id: 2, title: 'Light Pink / White / Light Pink' },
+          { id: 1, title: 'Navy / White / Navy',               mockup: { front: `${SITE}/artwork/trucker-navy.jpg` } },
+          { id: 2, title: 'Light Pink / White / Light Pink',   mockup: { front: `${SITE}/artwork/trucker-pink.jpg` } },
         ]
       }
     ],
+    // syncVariantId -> fulfill via the store sync product (444932879) so Printful
+    // uses the saved DTF-hat placement instead of auto-placing (see webhook.js).
     variants: [
-      { id: 23243, price: 2499, is_enabled: true, title: 'Navy / White / Navy',               options: [1] },
-      { id: 16750, price: 2499, is_enabled: true, title: 'Light Pink / White / Light Pink',    options: [2] },
+      { id: 23243, price: 2499, is_enabled: true, syncVariantId: 5382379632, title: 'Navy / White / Navy',            options: [1] },
+      { id: 16750, price: 2499, is_enabled: true, syncVariantId: 5382593135, title: 'Light Pink / White / Light Pink', options: [2] },
     ]
   },
   {

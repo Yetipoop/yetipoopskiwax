@@ -85,6 +85,18 @@ function getArtworkForVariant(variantId) {
   return null;
 }
 
+// Placement-sensitive products (e.g. DTF hats, whose position params Printful
+// ignores on both mockup and fulfillment) carry a `syncVariantId` on the variant.
+// When present, we fulfill via that store sync variant so Printful uses the saved
+// design + placement instead of auto-placing a raw artwork file.
+function getSyncVariantId(variantId) {
+  for (const product of products) {
+    const variant = product.variants.find(v => v.id === variantId);
+    if (variant) return variant.syncVariantId || null;
+  }
+  return null;
+}
+
 // Record discount usage and affiliate commission (non-blocking — errors are logged, not thrown)
 async function recordDiscountUsage(session) {
   const codeId = session.metadata?.discount_code_id;
@@ -240,6 +252,14 @@ module.exports = async function handler(req, res) {
         },
         items: printfulItems.map((item, i) => {
           const variantId = Number(item.variantId);
+
+          // Sync-variant fulfillment: Printful uses the product's saved design +
+          // placement. Used for DTF hats where position params are ignored.
+          const syncVariantId = getSyncVariantId(variantId);
+          if (syncVariantId) {
+            return { sync_variant_id: syncVariantId, quantity: item.quantity || 1 };
+          }
+
           const artwork = getArtworkForVariant(variantId);
 
           if (!artwork) {
