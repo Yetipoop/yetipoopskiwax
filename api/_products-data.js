@@ -293,25 +293,9 @@ const products = [
     ]
   },
   {
-    id: 'yeti-hat',
-    soldOut: true,
-    title: 'Dad hat',
-    description: 'Do you want to be the only dad not flaunting his superior taste in scatalogical ski wax after Father\'s Day? We didn\'t think so.',
-    images: [{ src: `${SITE}/artwork/hat-mockup-navy.jpg` }],
-    artworkUrl: `${SITE}/artwork/hat-logo-dark.png`,
-    artworkFileType: 'front_dtf_hat',
-    sizeChart: {
-      note: 'One Size Fits Most. Adjustable metal snap closure fits head circumferences ~21¾"–25¼".'
-    },
-    options: [],
-    variants: [
-      { id: 24540, price: 2499, is_enabled: true, title: 'Navy / One Size', options: [] }
-    ]
-  },
-  {
     id: 'yeti-trucker',
     title: 'Trucker hat',
-    description: 'Foam front, mesh back, blue poo pride. Snap it on for spring skins and parking-lot beers.',
+    description: 'Keep the sun off your face and the blue poo on your skis with this foam front mesh back trucker hat.',
     images: [{ src: `${SITE}/artwork/trucker-logo.png` }],
     artworkUrl: `${SITE}/artwork/trucker-logo.png`,
     artworkFileType: 'front_dtf_hat',
