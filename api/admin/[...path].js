@@ -356,8 +356,49 @@ module.exports = async function handler(req, res) {
       return res.status(500).json({ error: 'ACCOUNTING_SHEET_ID env var not set in Vercel' });
     }
 
-    // GET — fetch rows or a computed report
+    // GET — fetch rows, computed report, OR log/sync via query params (for web_fetch compatibility)
     if (req.method === 'GET') {
+      const action = req.query?.action;
+
+      // Log a manual expense via GET: ?action=log&date=...&type=...&category=...&description=...&amount=...
+      if (action === 'log') {
+        const { date, type: txType, category, description, amount, source } = req.query;
+        if (!date || !txType || !category || !description || amount === undefined) {
+          return res.status(400).json({ error: 'date, type, category, description, amount required' });
+        }
+        const ext_id = `manual_${date}_${Math.random().toString(36).slice(2, 10)}`;
+        try {
+          await appendRows([{ date, source: source || 'manual', type: txType, category,
+                              description, amount: parseFloat(amount), ext_id }]);
+          return res.status(200).json({ ok: true, ext_id });
+        } catch (e) {
+          console.error('accounting log error:', e);
+          return res.status(500).json({ error: e.message });
+        }
+      }
+
+      // Sync via GET: ?action=sync
+      if (action === 'sync') {
+        try {
+          const existingRows = await getRows();
+          const seen = new Set(existingRows.map(r => r.ext_id));
+          const [stripeRows, printfulRows] = await Promise.all([
+            syncStripe(seen),
+            syncPrintful(seen),
+          ]);
+          const allNew = [...stripeRows, ...printfulRows];
+          if (allNew.length) await appendRows(allNew);
+          return res.status(200).json({
+            ok: true, added: allNew.length,
+            stripe: stripeRows.length, printful: printfulRows.length,
+          });
+        } catch (e) {
+          console.error('accounting sync error:', e);
+          return res.status(500).json({ error: e.message });
+        }
+      }
+
+      // Default: rows or report
       try {
         const rows = await getRows();
         const type = req.query?.type || 'rows';
