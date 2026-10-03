@@ -69,32 +69,43 @@ async function getRawBody(req) {
   });
 }
 
-function getArtworkForVariant(variantId) {
+// Resolve a cart line to its product + variant. Catalog variant ids are NOT unique
+// across products (both bumper stickers use 16362), so match on productId first.
+// Falls back to a variant-only search for carts that carry no productId.
+function findProductVariant(productId, variantId) {
+  const vId = Number(variantId);
+  const byId = productId ? products.find(p => p.id === productId) : null;
+  if (byId) {
+    const variant = byId.variants.find(v => v.id === vId);
+    if (variant) return { product: byId, variant };
+  }
   for (const product of products) {
-    const variant = product.variants.find(v => v.id === variantId);
-    if (variant) {
-      const files = product.artworkFiles
-        ? product.artworkFiles.map(f => ({ type: f.type, url: f.url }))
-        : [{ type: product.artworkFileType, url: product.artworkUrl }];
-      return {
-        files,
-        options: product.artworkOptions || []
-      };
-    }
+    const variant = product.variants.find(v => v.id === vId);
+    if (variant) return { product, variant };
   }
   return null;
+}
+
+function getArtworkForVariant(productId, variantId) {
+  const match = findProductVariant(productId, variantId);
+  if (!match) return null;
+  const { product } = match;
+  const files = product.artworkFiles
+    ? product.artworkFiles.map(f => ({ type: f.type, url: f.url }))
+    : [{ type: product.artworkFileType, url: product.artworkUrl }];
+  return {
+    files,
+    options: product.artworkOptions || []
+  };
 }
 
 // Placement-sensitive products (e.g. DTF hats, whose position params Printful
 // ignores on both mockup and fulfillment) carry a `syncVariantId` on the variant.
 // When present, we fulfill via that store sync variant so Printful uses the saved
 // design + placement instead of auto-placing a raw artwork file.
-function getSyncVariantId(variantId) {
-  for (const product of products) {
-    const variant = product.variants.find(v => v.id === variantId);
-    if (variant) return variant.syncVariantId || null;
-  }
-  return null;
+function getSyncVariantId(productId, variantId) {
+  const match = findProductVariant(productId, variantId);
+  return match ? (match.variant.syncVariantId || null) : null;
 }
 
 // Record discount usage and affiliate commission (non-blocking — errors are logged, not thrown)
@@ -255,12 +266,12 @@ module.exports = async function handler(req, res) {
 
           // Sync-variant fulfillment: Printful uses the product's saved design +
           // placement. Used for DTF hats where position params are ignored.
-          const syncVariantId = getSyncVariantId(variantId);
+          const syncVariantId = getSyncVariantId(item.productId, variantId);
           if (syncVariantId) {
             return { sync_variant_id: syncVariantId, quantity: item.quantity || 1 };
           }
 
-          const artwork = getArtworkForVariant(variantId);
+          const artwork = getArtworkForVariant(item.productId, variantId);
 
           if (!artwork) {
             console.warn(`[WEBHOOK] No artwork found for variantId ${variantId} — order item ${i} will be missing file`);

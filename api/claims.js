@@ -35,17 +35,31 @@ function getProductLabel(productId, variantId) {
   return `${product.title}${variant?.title ? ' — ' + variant.title : ''}`;
 }
 
-function getArtworkForVariant(variantId) {
+// Resolve a cart line to its product + variant. Catalog variant ids are NOT unique
+// across products (both bumper stickers use 16362), so match on productId first.
+// Falls back to a variant-only search for carts that carry no productId.
+function findProductVariant(productId, variantId) {
+  const vId = Number(variantId);
+  const byId = productId ? products.find(p => p.id === productId) : null;
+  if (byId) {
+    const variant = byId.variants.find(v => v.id === vId);
+    if (variant) return { product: byId, variant };
+  }
   for (const product of products) {
-    const variant = product.variants.find(v => v.id === variantId);
-    if (variant) {
-      const files = product.artworkFiles
-        ? product.artworkFiles.map(f => ({ type: f.type, url: f.url }))
-        : [{ type: product.artworkFileType, url: product.artworkUrl }];
-      return { files, options: product.artworkOptions || [] };
-    }
+    const variant = product.variants.find(v => v.id === vId);
+    if (variant) return { product, variant };
   }
   return null;
+}
+
+function getArtworkForVariant(productId, variantId) {
+  const match = findProductVariant(productId, variantId);
+  if (!match) return null;
+  const { product } = match;
+  const files = product.artworkFiles
+    ? product.artworkFiles.map(f => ({ type: f.type, url: f.url }))
+    : [{ type: product.artworkFileType, url: product.artworkUrl }];
+  return { files, options: product.artworkOptions || [] };
 }
 
 async function ensureClaimsTable(sql) {
@@ -291,7 +305,7 @@ async function handleAction(req, res) {
           recipient: { name: claim.customer_name, email: claim.customer_email, address1: addr.line1||'', address2: addr.line2||'', city: addr.city||'', state_code: addr.state||'', country_code: addr.country||'US', zip: addr.postal_code||'' },
           items: cartItems.map(item => {
             const vId = Number(item.variantId);
-            const art = getArtworkForVariant(vId);
+            const art = getArtworkForVariant(item.productId, vId);
             return { variant_id: vId, quantity: item.quantity||1, files: art?art.files:[], ...(art?.options?.length?{options:art.options}:{}) };
           })
         })

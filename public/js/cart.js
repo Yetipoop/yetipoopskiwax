@@ -19,7 +19,8 @@ function updateCartCount() {
 }
 
 function addItemToCart(item) {
-  const existing = cart.find(i => i.variantId === item.variantId);
+  // Match on product AND variant: both bumper stickers share one Printful variant id.
+  const existing = cart.find(i => i.productId === item.productId && String(i.variantId) === String(item.variantId));
   if (existing) {
     existing.quantity += 1;
   } else {
@@ -29,8 +30,8 @@ function addItemToCart(item) {
   renderCart();
 }
 
-function removeFromCart(variantId) {
-  cart = cart.filter(i => String(i.variantId) !== String(variantId));
+function removeFromCart(productId, variantId) {
+  cart = cart.filter(i => !(i.productId === productId && String(i.variantId) === String(variantId)));
   saveCart();
   renderCart();
 }
@@ -59,7 +60,7 @@ function renderCart() {
         <div class="cart-item-variant">${item.variant}</div>
         <div class="cart-item-price">$${(item.price / 100).toFixed(2)} × ${item.quantity}</div>
       </div>
-      <button onclick="removeFromCart('${item.variantId}')"
+      <button onclick="removeFromCart('${item.productId}', '${item.variantId}')"
         style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:1.1rem;padding:0.25rem;">&times;</button>
     </div>
   `).join('');

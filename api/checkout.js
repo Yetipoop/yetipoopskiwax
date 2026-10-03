@@ -4,6 +4,19 @@
 
 const Stripe = require('stripe');
 const { getDb } = require('./_db');
+const products = require('./_products-data');
+
+// Price and title come from the server-side catalog, never from the browser.
+// Returns null when the product/variant does not exist or is disabled.
+function resolveCatalogItem(item) {
+  const product = products.find(p => p.id === item.productId);
+  if (!product) return null;
+  const variant = product.variants.find(v => v.id === Number(item.variantId));
+  if (!variant || !variant.is_enabled) return null;
+  const quantity = Number(item.quantity);
+  if (!Number.isInteger(quantity) || quantity < 1) return null;
+  return { ...item, title: product.title, price: variant.price, quantity };
+}
 
 // Validate discount code server-side (mirrors /api/discount/validate logic)
 async function validateCode(sql, code, cartTotalCents) {
@@ -39,10 +52,16 @@ module.exports = async function handler(req, res) {
 
   const stripe = Stripe(process.env.STRIPE_SECRET_KEY);
   const siteUrl = process.env.SITE_URL || 'https://yetipoopskiwax.com';
-  const { items, discountCode } = req.body;
+  const { items: rawItems, discountCode } = req.body;
 
-  if (!items || !items.length) {
+  if (!Array.isArray(rawItems) || !rawItems.length) {
     return res.status(400).json({ error: 'No items in cart' });
+  }
+
+  const items = rawItems.map(resolveCatalogItem);
+  if (items.some(i => !i)) {
+    console.error('[checkout] Rejected cart with unknown/disabled item:', JSON.stringify(rawItems).slice(0, 500));
+    return res.status(400).json({ error: 'An item in your cart is no longer available. Please remove it and try again.' });
   }
 
   try {
